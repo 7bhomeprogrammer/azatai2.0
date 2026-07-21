@@ -1,0 +1,102 @@
+/* Темная тема для Azatai */
+body.dark-theme {
+    background: #1a1a2e;
+    color: #e0e0e0;
+}
+
+.dark-theme .navbar {
+    background: #16213e;
+    border-bottom-color: #0f3460;
+}
+
+.dark-theme .main-content,
+.dark-theme .profile-container,
+.dark-theme .settings-container,
+.dark-theme .chat-container,
+.dark-theme .admin-card,
+.dark-theme .admin-header {
+    background: #16213e;
+    color: #e0e0e0;
+}
+
+.dark-theme .action-card {
+    background: #1a1a2e;
+    border-color: #0f3460;
+}
+
+.dark-theme .action-card:hover {
+    border-color: #4CAF50;
+}
+
+.dark-theme .message.other .message-content {
+    background: #1a1a2e;
+    color: #e0e0e0;
+}
+
+.dark-theme .message-input {
+    background: #16213e;
+    border-top-color: #0f3460;
+}
+
+.dark-theme .input-wrapper {
+    background: #1a1a2e;
+}
+
+.dark-theme .input-wrapper input {
+    color: #e0e0e0;
+}
+
+.dark-theme .form-group input,
+.dark-theme .form-group select,
+.dark-theme .form-group textarea {
+    background: #1a1a2e;
+    color: #e0e0e0;
+    border-color: #0f3460;
+}
+
+.dark-theme .form-group input:focus,
+.dark-theme .form-group select:focus,
+.dark-theme .form-group textarea:focus {
+    border-color: #4CAF50;
+    background: #1a1a2e;
+}
+
+.dark-theme .admin-user-item {
+    border-bottom-color: #0f3460;
+}
+
+.dark-theme .nav-search input {
+    background: #1a1a2e;
+    color: #e0e0e0;
+    border-color: #0f3460;
+}
+
+.dark-theme .nav-link:hover {
+    background: #1a1a2e;
+}
+
+.dark-theme .chat-header {
+    background: #16213e;
+    border-bottom-color: #0f3460;
+}
+
+.dark-theme .messages-container {
+    background: #1a1a2e;
+}
+
+.dark-theme .emoji-picker {
+    background: #16213e;
+    border-top-color: #0f3460;
+}
+
+.dark-theme .chat-context-menu {
+    background: #16213e !important;
+}
+
+.dark-theme .chat-context-menu button {
+    color: #e0e0e0;
+}
+
+.dark-theme .chat-context-menu button:hover {
+    background: #1a1a2e !important;
+}

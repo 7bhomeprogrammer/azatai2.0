@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Админ-панель - Azatai{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="admin-container">
+        <div class="admin-header">
+            <h1><i class="fas fa-shield-alt" style="color: #ff6b35;"></i> Админ-панель</h1>
+            <p>Управление пользователями и жалобами</p>
+        </div>
+        
+        <div class="admin-grid">
+            <!-- Пользователи -->
+            <div class="admin-card">
+                <h3><i class="fas fa-users"></i> Пользователи ({{ users|length }})</h3>
+                <div class="admin-user-list">
+                    {% for u in users %}
+                    <div class="admin-user-item">
+                        <div class="admin-user-info">
+                            <div class="admin-user-avatar" style="background: {% if u.is_vip %}#fff3e0{% elif u.is_wife %}#fce4ec{% else %}#e0e0e0{% endif %};">
+                                {{ u.username[0].upper() }}
+                            </div>
+                            <div>
+                                <strong>{{ u.full_name or u.username }}</strong>
+                                <small>@{{ u.tag }}</small>
+                            </div>
+                        </div>
+                        <div class="admin-user-actions">
+                            <select class="admin-status-select" onchange="setUserStatus({{ u.id }}, this.value)">
+                                <option value="normal" {% if not u.is_vip and not u.is_wife %}selected{% endif %}>Обычный</option>
+                                <option value="vip" {% if u.is_vip %}selected{% endif %}>👑 VIP</option>
+                                <option value="wife" {% if u.is_wife %}selected{% endif %}>💕 Женушка</option>
+                            </select>
+                            <span class="admin-status-badge {% if u.is_vip %}vip{% elif u.is_wife %}wife{% else %}normal{% endif %}">
+                                {% if u.is_vip %}VIP{% elif u.is_wife %}💕{% else %}Обычный{% endif %}
+                            </span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <!-- Жалобы -->
+            <div class="admin-card">
+                <h3><i class="fas fa-flag"></i> Жалобы ({{ reports|length }})</h3>
+                {% if reports %}
+                    {% for report in reports %}
+                    <div class="admin-report-item">
+                        <div class="report-info">
+                            <strong>{{ report.user.username }}</strong>
+                            <span class="report-action">→</span>
+                            <strong>{{ report.reported_user.username }}</strong>
+                        </div>
+                        <div class="report-reason">
+                            <i class="fas fa-quote-left"></i>
+                            {{ report.reason }}
+                        </div>
+                        <div class="report-meta">
+                            <span>{{ report.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+                            <span class="report-status {% if report.status == 'pending' %}pending{% else %}resolved{% endif %}">
+                                {% if report.status == 'pending' %}⏳ Ожидает{% else %}✅ Решено{% endif %}
+                            </span>
+                            {% if report.status == 'pending' %}
+                            <button class="btn btn-sm btn-success" onclick="resolveReport({{ report.id }})">
+                                <i class="fas fa-check"></i> Решить
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="empty-state">
+                        <i class="fas fa-check-circle" style="color: #4CAF50; font-size: 32px;"></i>
+                        <p>Нет жалоб</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function setUserStatus(userId, status) {
+    if (!confirm(`Изменить статус пользователя на "${status}"?`)) {
+        return;
+    }
+    
+    fetch(`/admin/set_status/${userId}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ status: status })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            showNotification('✅ Статус обновлен');
+            location.reload();
+        } else {
+            showNotification('❌ Ошибка обновления статуса');
+        }
+    });
+}
+
+function resolveReport(reportId) {
+    if (!confirm('Отметить жалобу как решенную?')) {
+        return;
+    }
+    
+    fetch(`/admin/resolve_report/${reportId}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            showNotification('✅ Жалоба решена');
+            location.reload();
+        }
+    });
+}
+
+function showNotification(text) {
+    const modal = document.getElementById('notificationModal');
+    const textEl = document.getElementById('notificationText');
+    textEl.textContent = text;
+    modal.style.display = 'flex';
+    setTimeout(() => {
+        modal.style.display = 'none';
+    }, 3000);
+}
+</script>
+{% endblock %}

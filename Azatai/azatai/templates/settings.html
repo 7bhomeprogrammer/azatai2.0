@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Настройки - Azatai{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="settings-container">
+        <h1 class="settings-title">
+            <i class="fas fa-cog"></i> Настройки
+        </h1>
+        
+        <form method="POST" class="settings-form">
+            <!-- Основная информация -->
+            <div class="settings-section">
+                <h3><i class="fas fa-user"></i> Основная информация</h3>
+                <div class="form-group">
+                    <label for="full_name">Имя</label>
+                    <input type="text" id="full_name" name="full_name" value="{{ user.full_name or '' }}">
+                </div>
+                <div class="form-group">
+                    <label for="bio">О себе</label>
+                    <textarea id="bio" name="bio" rows="3" placeholder="Расскажите о себе...">{{ user.bio or '' }}</textarea>
+                </div>
+                <div class="form-group">
+                    <label for="phone">Телефон</label>
+                    <input type="text" id="phone" name="phone" value="{{ settings.phone or '' }}" placeholder="+7 (999) 123-45-67">
+                </div>
+                <div class="form-group">
+                    <label for="birthday">День рождения</label>
+                    <input type="date" id="birthday" name="birthday" value="{{ settings.birthday or '' }}">
+                </div>
+            </div>
+            
+            <!-- Конфиденциальность -->
+            <div class="settings-section">
+                <h3><i class="fas fa-shield-alt"></i> Конфиденциальность</h3>
+                
+                <div class="form-group">
+                    <label for="status_privacy">Кто видит мой статус</label>
+                    <select id="status_privacy" name="status_privacy">
+                        <option value="everyone" {% if settings.status_privacy == 'everyone' %}selected{% endif %}>Все</option>
+                        <option value="contacts" {% if settings.status_privacy == 'contacts' %}selected{% endif %}>Только контакты</option>
+                        <option value="nobody" {% if settings.status_privacy == 'nobody' %}selected{% endif %}>Никто</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="phone_privacy">Кто видит мой телефон</label>
+                    <select id="phone_privacy" name="phone_privacy">
+                        <option value="everyone" {% if settings.phone_privacy == 'everyone' %}selected{% endif %}>Все</option>
+                        <option value="contacts" {% if settings.phone_privacy == 'contacts' %}selected{% endif %}>Только контакты</option>
+                        <option value="nobody" {% if settings.phone_privacy == 'nobody' %}selected{% endif %}>Никто</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="photo_privacy">Кто видит мое фото</label>
+                    <select id="photo_privacy" name="photo_privacy">
+                        <option value="everyone" {% if settings.photo_privacy == 'everyone' %}selected{% endif %}>Все</option>
+                        <option value="contacts" {% if settings.photo_privacy == 'contacts' %}selected{% endif %}>Только контакты</option>
+                        <option value="nobody" {% if settings.photo_privacy == 'nobody' %}selected{% endif %}>Никто</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="birthday_privacy">Кто видит день рождения</label>
+                    <select id="birthday_privacy" name="birthday_privacy">
+                        <option value="everyone" {% if settings.birthday_privacy == 'everyone' %}selected{% endif %}>Все</option>
+                        <option value="contacts" {% if settings.birthday_privacy == 'contacts' %}selected{% endif %}>Только контакты</option>
+                        <option value="nobody" {% if settings.birthday_privacy == 'nobody' %}selected{% endif %}>Никто</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Безопасность -->
+            <div class="settings-section">
+                <h3><i class="fas fa-lock"></i> Безопасность</h3>
+                
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" name="enable_2fa" {% if settings.two_factor_enabled %}checked{% endif %}>
+                        Включить 2FA
+                    </label>
+                    <small class="help-text">Двухфакторная аутентификация</small>
+                </div>
+                
+                {% if settings.two_factor_enabled %}
+                <div class="form-group">
+                    <label for="two_factor_secret">Секретное слово</label>
+                    <input type="text" id="two_factor_secret" name="two_factor_secret" value="{{ settings.two_factor_secret or '' }}">
+                    <small class="help-text">Используйте для восстановления доступа</small>
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Настройки -->
+            <div class="settings-section">
+                <h3><i class="fas fa-globe"></i> Настройки</h3>
+                
+                <div class="form-group">
+                    <label for="language">Язык</label>
+                    <select id="language" name="language">
+                        <option value="ru" {% if settings.language == 'ru' %}selected{% endif %}>Русский</option>
+                        <option value="en" {% if settings.language == 'en' %}selected{% endif %}>English</option>
+                        <option value="uz" {% if settings.language == 'uz' %}selected{% endif %}>O'zbekcha</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" name="notifications_enabled" {% if settings.notifications_enabled %}checked{% endif %}>
+                        Включить уведомления
+                    </label>
+                </div>
+            </div>
+            
+            <button type="submit" class="btn btn-primary btn-block">
+                <i class="fas fa-save"></i> Сохранить изменения
+            </button>
+        </form>
+        
+        <!-- Дополнительные настройки -->
+        <div class="settings-extra">
+            <button class="btn btn-secondary" onclick="location.href='{{ url_for('logout') }}'">
+                <i class="fas fa-sign-out-alt"></i> Выйти
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

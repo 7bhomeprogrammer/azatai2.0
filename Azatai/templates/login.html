@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Вход — Azatai{% endblock %}
+{% block body %}
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-logo">
+            <div class="logo-icon">A</div>
+            <h1>Azatai</h1>
+            <p>Быстрый и безопасный мессенджер</p>
+        </div>
+        {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+        {% endif %}
+        <form method="POST" class="auth-form">
+            <div class="form-group">
+                <label for="username">@username</label>
+                <input type="text" id="username" name="username" placeholder="username" required autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label for="password">Пароль</label>
+                <input type="password" id="password" name="password" placeholder="••••••••" required autocomplete="current-password">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Войти</button>
+        </form>
+        <p class="auth-link">Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрироваться</a></p>
+    </div>
+</div>
+{% endblock %}

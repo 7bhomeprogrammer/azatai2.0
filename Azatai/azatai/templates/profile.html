@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% block title %}{{ profile_user.full_name or profile_user.username }} - Azatai{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="profile-container">
+        <div class="profile-header">
+            <div class="profile-avatar">
+                {% if profile_user.photo %}
+                <img src="{{ profile_user.photo }}" alt="{{ profile_user.username }}">
+                {% else %}
+                <span>{{ profile_user.username[0].upper() }}</span>
+                {% endif %}
+                {% if profile_user.is_vip %}
+                <div class="avatar-badge vip">👑</div>
+                {% elif profile_user.is_wife %}
+                <div class="avatar-badge wife">💕</div>
+                {% endif %}
+            </div>
+            <div class="profile-info">
+                <h1>{{ profile_user.full_name or profile_user.username }}</h1>
+                <p class="tag">@{{ profile_user.tag }}</p>
+                {% if can_see_info %}
+                <div class="profile-status">
+                    {% if is_online %}
+                    <span class="online"><i class="fas fa-circle"></i> онлайн</span>
+                    {% else %}
+                    <span class="offline"><i class="fas fa-circle"></i> был(а) {{ last_seen if last_seen else 'давно' }}</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% if profile_user.bio %}
+                <p class="profile-bio">{{ profile_user.bio }}</p>
+                {% endif %}
+                <div class="profile-badges">
+                    {% if profile_user.is_vip %}
+                    <span class="badge vip-badge"><i class="fas fa-crown"></i> VIP</span>
+                    {% endif %}
+                    {% if profile_user.is_wife %}
+                    <span class="badge wife-badge"><i class="fas fa-heart"></i> Женушка</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="profile-actions">
+            {% if user.id != profile_user.id %}
+                {% if not is_blocked %}
+                    <button class="btn btn-primary" onclick="startChat()">
+                        <i class="fas fa-comment"></i> Написать
+                    </button>
+                    {% if is_contact %}
+                        <button class="btn btn-secondary" onclick="removeContact()">
+                            <i class="fas fa-user-minus"></i> Удалить из контактов
+                        </button>
+                    {% else %}
+                        <button class="btn btn-secondary" onclick="addContact()">
+                            <i class="fas fa-user-plus"></i> Добавить в контакты
+                        </button>
+                    {% endif %}
+                {% else %}
+                    <button class="btn btn-danger" onclick="unblockUser()">
+                        <i class="fas fa-unlock"></i> Разблокировать
+                    </button>
+                {% endif %}
+                <button class="btn btn-secondary" onclick="reportUser()">
+                    <i class="fas fa-flag"></i> Пожаловаться
+                </button>
+            {% else %}
+                <button class="btn btn-primary" onclick="location.href='{{ url_for('settings') }}'">
+                    <i class="fas fa-cog"></i> Редактировать профиль
+                </button>
+            {% endif %}
+        </div>
+        
+        {% if user.id != profile_user.id and can_see_info %}
+        <div class="profile-details">
+            <h3>Информация</h3>
+            <div class="detail-item">
+                <i class="fas fa-calendar-alt"></i>
+                <span>Присоединился: {{ profile_user.created_at.strftime('%d.%m.%Y') }}</span>
+            </div>
+            {% if settings and settings.phone and settings.phone_privacy != 'nobody' %}
+                {% if settings.phone_privacy == 'contacts' and is_contact or settings.phone_privacy == 'everyone' %}
+                <div class="detail-item">
+                    <i class="fas fa-phone"></i>
+                    <span>Телефон: {{ settings.phone }}</span>
+                </div>
+                {% endif %}
+            {% endif %}
+            {% if settings and settings.birthday and settings.birthday_privacy != 'nobody' %}
+                {% if settings.birthday_privacy == 'contacts' and is_contact or settings.birthday_privacy == 'everyone' %}
+                <div class="detail-item">
+                    <i class="fas fa-birthday-cake"></i>
+                    <span>День рождения: {{ settings.birthday }}</span>
+                </div>
+                {% endif %}
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function startChat() {
+    fetch('/start_chat/{{ profile_user.id }}')
+        .then(res => {
+            if (res.redirected) {
+                window.location.href = res.url;
+            }
+        });
+}
+
+function addContact() {
+    fetch('/add_contact/{{ profile_user.id }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            showNotification('✅ Пользователь добавлен в контакты');
+            location.reload();
+        } else {
+            showNotification('❌ ' + data.error);
+        }
+    });
+}
+
+function removeContact() {
+    if (confirm('Удалить из контактов?')) {
+        fetch('/remove_contact/{{ profile_user.id }}', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'}
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                showNotification('✅ Пользователь удален из контактов');
+                location.reload();
+            }
+        });
+    }
+}
+
+function unblockUser() {
+    fetch('/toggle_block/{{ profile_user.id }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(res => res.json())
+    .then(data => {
+        showNotification('🔓 Пользователь разблокирован');
+        location.reload();
+    });
+}
+
+function reportUser() {
+    const reason = prompt('Причина жалобы:');
+    if (reason && reason.trim()) {
+        fetch('/report', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                reported_user_id: {{ profile_user.id }},
+                reason: reason.trim()
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            showNotification('✅ Жалоба отправлена администратору');
+        });
+    }
+}
+
+function showNotification(text) {
+    const modal = document.getElementById('notificationModal');
+    const textEl = document.getElementById('notificationText');
+    textEl.textContent = text;
+    modal.style.display = 'flex';
+    setTimeout(() => {
+        modal.style.display = 'none';
+    }, 3000);
+}
+</script>
+{% endblock %}

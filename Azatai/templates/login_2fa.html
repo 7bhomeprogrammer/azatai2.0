@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}2FA Подтверждение — Azatai{% endblock %}
+{% block body %}
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-logo">
+            <div class="logo-icon">A</div>
+            <h1>Azatai</h1>
+            <p>Двухфакторная аутентификация</p>
+        </div>
+        {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+        {% endif %}
+        <form method="POST" class="auth-form">
+            <div class="form-group">
+                <label for="secret">Секретное слово</label>
+                <input type="password" id="secret" name="secret" placeholder="Введите секретное слово" required autofocus autocomplete="off">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Подтвердить</button>
+        </form>
+        <p class="auth-link"><a href="{{ url_for('login') }}">Вернуться к входу</a></p>
+    </div>
+</div>
+{% endblock %}

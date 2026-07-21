@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Azatai - {% block title %}Социальная сеть{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈️</text></svg>">
+    <script src="https://cdn.socket.io/4.7.0/socket.io.min.js"></script>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    {% if user %}
+    <nav class="navbar" id="navbar">
+        <div class="nav-container">
+            <div class="nav-brand" onclick="location.href='{{ url_for('index') }}'">
+                <i class="fas fa-paper-plane"></i>
+                <span>Azatai</span>
+            </div>
+            <div class="nav-search">
+                <input type="text" placeholder="Поиск..." id="globalSearch" autocomplete="off">
+                <i class="fas fa-search"></i>
+                <div id="searchResults" class="search-results"></div>
+            </div>
+            <div class="nav-menu">
+                <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">
+                    <i class="fas fa-home"></i>
+                    <span>Главная</span>
+                </a>
+                <a href="#" class="nav-link" id="chatsLink">
+                    <i class="fas fa-comment-dots"></i>
+                    <span>Чаты</span>
+                    <span class="badge" id="unreadBadge" style="display:none;">0</span>
+                </a>
+                <a href="#" class="nav-link" id="storiesLink">
+                    <i class="fas fa-circle" style="color: #4CAF50;"></i>
+                    <span>Истории</span>
+                </a>
+                <a href="{{ url_for('settings') }}" class="nav-link {% if request.endpoint == 'settings' %}active{% endif %}">
+                    <i class="fas fa-cog"></i>
+                    <span>Настройки</span>
+                </a>
+                {% if user.is_admin %}
+                <a href="{{ url_for('admin_panel') }}" class="nav-link admin-link {% if request.endpoint == 'admin_panel' %}active{% endif %}">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>Админ</span>
+                </a>
+                {% endif %}
+            </div>
+            <div class="nav-user">
+                <div class="user-avatar" onclick="location.href='{{ url_for('profile', tag=user.tag) }}'">
+                    {% if user.photo %}
+                    <img src="{{ user.photo }}" alt="{{ user.username }}">
+                    {% else %}
+                    <span>{{ user.username[0].upper() }}</span>
+                    {% endif %}
+                </div>
+                <div class="user-online-dot"></div>
+            </div>
+        </div>
+    </nav>
+    {% endif %}
+    
+    <main class="main-content-wrapper">
+        {% block content %}{% endblock %}
+    </main>
+    
+    <!-- Модальное окно для уведомлений -->
+    <div id="notificationModal" class="notification-modal" style="display:none;">
+        <div class="notification-content">
+            <div class="notification-icon">
+                <i class="fas fa-bell"></i>
+            </div>
+            <div class="notification-text" id="notificationText"></div>
+            <button onclick="closeNotification()" class="notification-close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

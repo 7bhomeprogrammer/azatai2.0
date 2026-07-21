@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Админ-панель — Azatai{% endblock %}
+{% block body %}
+<div class="app admin-page">
+    <header class="admin-header">
+        <a href="{{ url_for('chat') }}" class="btn-icon back-btn">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </a>
+        <h1>🛡 Админ-панель</h1>
+        <span class="admin-badge">@admin</span>
+    </header>
+
+    <div class="admin-tabs">
+        <button class="tab-btn active" data-tab="users">Пользователи</button>
+        <button class="tab-btn" data-tab="complaints">Жалобы {% if complaints %}<span class="badge">{{ complaints|selectattr('status', 'equalto', 'pending')|list|length }}</span>{% endif %}</button>
+    </div>
+
+    <div class="admin-content">
+        <!-- Users Tab -->
+        <div class="tab-panel active" id="tab-users">
+            <div class="admin-search">
+                <input type="text" id="adminUserSearch" placeholder="Поиск пользователя...">
+            </div>
+            <div class="users-table">
+                {% for u in users %}
+                <div class="user-row" data-username="{{ u.username }}" data-name="{{ u.display_name }}">
+                    <div class="avatar status-{{ u.status }}">
+                        {% if u.avatar %}
+                        <img src="/uploads/avatars/{{ u.avatar }}" alt="">
+                        {% else %}
+                        <span>{{ u.display_name[0]|upper }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="user-info">
+                        <span class="user-name status-text-{{ u.status }}">{{ u.display_name }}</span>
+                        <span class="user-username">@{{ u.username }}</span>
+                    </div>
+                    <div class="user-status-select">
+                        {% if u.username != 'admin' %}
+                        <select class="status-select" data-user-id="{{ u.id }}">
+                            <option value="normal" {% if u.status == 'normal' %}selected{% endif %}>Обычный</option>
+                            <option value="vip" {% if u.status == 'vip' %}selected{% endif %}>⭐ VIP</option>
+                            <option value="zhenushka" {% if u.status == 'zhenushka' %}selected{% endif %}>💕 Женушка</option>
+                        </select>
+                        {% else %}
+                        <span class="status-badge admin">Admin</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Complaints Tab -->
+        <div class="tab-panel" id="tab-complaints">
+            {% if complaints %}
+            {% for c in complaints %}
+            <div class="complaint-card status-{{ c.status }}">
+                <div class="complaint-header">
+                    <span class="complaint-status">{{ c.status }}</span>
+                    <span class="complaint-date">{{ c.created_at[:16] }}</span>
+                </div>
+                <div class="complaint-body">
+                    <p><strong>От:</strong> @{{ c.reporter_username }} ({{ c.reporter_name }})</p>
+                    <p><strong>На:</strong> @{{ c.reported_username }} ({{ c.reported_name }})</p>
+                    <p class="complaint-reason">{{ c.reason }}</p>
+                </div>
+                {% if c.status == 'pending' %}
+                <div class="complaint-actions">
+                    <button class="btn btn-sm btn-primary resolve-btn" data-id="{{ c.id }}">Решено</button>
+                    <button class="btn btn-sm btn-secondary dismiss-btn" data-id="{{ c.id }}">Отклонить</button>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="empty-state">
+                <p>Нет жалоб</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+});
+
+document.getElementById('adminUserSearch').addEventListener('input', function() {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll('.user-row').forEach(row => {
+        const match = row.dataset.username.includes(q) || row.dataset.name.toLowerCase().includes(q);
+        row.style.display = match ? '' : 'none';
+    });
+});
+
+document.querySelectorAll('.status-select').forEach(sel => {
+    sel.addEventListener('change', async function() {
+        await fetch('/api/admin/status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: parseInt(this.dataset.userId), status: this.value })
+        });
+        const row = this.closest('.user-row');
+        const avatar = row.querySelector('.avatar');
+        const name = row.querySelector('.user-name');
+        avatar.className = 'avatar status-' + this.value;
+        name.className = 'user-name status-text-' + this.value;
+    });
+});
+
+document.querySelectorAll('.resolve-btn').forEach(btn => {
+    btn.addEventListener('click', async function() {
+        await fetch('/api/admin/complaint/' + this.dataset.id, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'resolved' })
+        });
+        this.closest('.complaint-card').classList.add('status-resolved');
+        this.closest('.complaint-actions').remove();
+    });
+});
+
+document.querySelectorAll('.dismiss-btn').forEach(btn => {
+    btn.addEventListener('click', async function() {
+        await fetch('/api/admin/complaint/' + this.dataset.id, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'dismissed' })
+        });
+        this.closest('.complaint-card').classList.add('status-dismissed');
+        this.closest('.complaint-actions').remove();
+    });
+});
+</script>
+{% endblock %}

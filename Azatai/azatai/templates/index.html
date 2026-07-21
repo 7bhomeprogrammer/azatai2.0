@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Главная - Azatai{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="main-content">
+        <div class="welcome-section">
+            <div class="welcome-header">
+                <div>
+                    <h1>👋 Добро пожаловать, {{ user.full_name or user.username }}!</h1>
+                    <p class="user-tag">@{{ user.tag }}</p>
+                </div>
+                <div class="user-badges">
+                    {% if user.is_vip %}
+                    <div class="badge vip-badge">
+                        <i class="fas fa-crown"></i>
+                        VIP
+                    </div>
+                    {% endif %}
+                    {% if user.is_wife %}
+                    <div class="badge wife-badge">
+                        <i class="fas fa-heart"></i>
+                        Женушка
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="actions-grid">
+            <div class="action-card" onclick="location.href='{{ url_for('create_channel') }}'">
+                <div class="action-icon" style="background: linear-gradient(135deg, #FF6B6B, #FF8E53);">
+                    <i class="fas fa-bullhorn"></i>
+                </div>
+                <span>Создать канал</span>
+            </div>
+            <div class="action-card" onclick="location.href='{{ url_for('create_group') }}'">
+                <div class="action-icon" style="background: linear-gradient(135deg, #4CAF50, #45a049);">
+                    <i class="fas fa-users"></i>
+                </div>
+                <span>Создать группу</span>
+            </div>
+            <div class="action-card" id="newStoryBtn">
+                <div class="action-icon" style="background: linear-gradient(135deg, #667eea, #764ba2);">
+                    <i class="fas fa-plus-circle"></i>
+                </div>
+                <span>Добавить историю</span>
+            </div>
+            <div class="action-card" onclick="document.getElementById('globalSearch').focus()">
+                <div class="action-icon" style="background: linear-gradient(135deg, #f093fb, #f5576c);">
+                    <i class="fas fa-search"></i>
+                </div>
+                <span>Найти друзей</span>
+            </div>
+        </div>
+        
+        <div class="stories-section">
+            <div class="section-header">
+                <h3><i class="fas fa-circle" style="color: #4CAF50; font-size: 12px;"></i> Истории</h3>
+                <span class="section-more">Показать все</span>
+            </div>
+            <div id="storiesContainer" class="stories-scroll">
+                <div class="loading-spinner">
+                    <i class="fas fa-spinner fa-spin"></i>
+                </div>
+            </div>
+        </div>
+        
+        <div class="chats-section">
+            <div class="section-header">
+                <h3><i class="fas fa-comment-dots"></i> Последние чаты</h3>
+                <span class="section-more" id="viewAllChats">Все чаты</span>
+            </div>
+            <div id="recentChats">
+                <div class="loading-spinner">
+                    <i class="fas fa-spinner fa-spin"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Загрузка историй
+    loadStories();
+    // Загрузка чатов
+    loadRecentChats();
+    
+    // Кнопка добавления истории
+    document.getElementById('newStoryBtn').addEventListener('click', function() {
+        const content = prompt('📝 Введите текст истории:');
+        if (content && content.trim()) {
+            fetch('/create_story', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    content: content.trim(),
+                    type: 'text',
+                    visibility: 'contacts'
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification('✅ История добавлена!');
+                    loadStories();
+                }
+            })
+            .catch(err => {
+                showNotification('❌ Ошибка при добавлении истории');
+            });
+        }
+    });
+});
+
+function loadStories() {
+    fetch('/api/stories')
+        .then(res => res.json())
+        .then(stories => {
+            const container = document.getElementById('storiesContainer');
+            if (stories.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-circle" style="color: #ddd; font-size: 32px;"></i>
+                        <p>Нет историй</p>
+                        <small>Добавьте первую историю</small>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = '';
+            stories.forEach(story => {
+                const storyEl = document.createElement('div');
+                storyEl.className = 'story-item';
+                const isOwn = story.user_id === {{ user.id }};
+                storyEl.innerHTML = `
+                    <div class="story-avatar" style="background: ${isOwn ? '#4CAF50' : '#667eea'}">
+                        ${story.full_name ? story.full_name[0].toUpperCase() : story.username[0].toUpperCase()}
+                        ${isOwn ? '<span class="story-own-badge">Вы</span>' : ''}
+                    </div>
+                    <div class="story-content">
+                        <strong>${story.full_name || story.username}</strong>
+                        <p>${story.content}</p>
+                        <small>${story.created_at} <i class="far fa-clock"></i></small>
+                    </div>
+                `;
+                container.appendChild(storyEl);
+            });
+        })
+        .catch(err => {
+            document.getElementById('storiesContainer').innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-exclamation-circle" style="color: #f44336;"></i>
+                    <p>Ошибка загрузки</p>
+                </div>
+            `;
+        });
+}
+
+function loadRecentChats() {
+    // Здесь будет загрузка последних чатов
+    const container = document.getElementById('recentChats');
+    // Временная заглушка
+    container.innerHTML = `
+        <div class="chat-list-item" onclick="showNotification('🔜 Чаты скоро появятся')">
+            <div class="chat-avatar">
+                <span>👤</span>
+            </div>
+            <div class="chat-info">
+                <strong>Начните общение</strong>
+                <span class="chat-last-msg">Найдите друзей через поиск</span>
+            </div>
+        </div>
+    `;
+}
+</script>
+{% endblock %}

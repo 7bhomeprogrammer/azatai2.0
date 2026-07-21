@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Создать канал - Azatai{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="settings-container">
+        <h1 class="settings-title">
+            <i class="fas fa-bullhorn"></i> Создать канал
+        </h1>
+        
+        {% if error %}
+        <div class="alert alert-error">
+            <i class="fas fa-exclamation-circle"></i>
+            {{ error }}
+        </div>
+        {% endif %}
+        
+        <form method="POST" class="settings-form">
+            <div class="form-group">
+                <label for="name">Название канала</label>
+                <input type="text" id="name" name="name" placeholder="Введите название" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="description">Описание</label>
+                <textarea id="description" name="description" rows="3" placeholder="Опишите ваш канал..."></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" name="is_private">
+                    <i class="fas fa-lock"></i> Приватный канал
+                </label>
+                <small class="help-text">Доступ только по ссылке</small>
+            </div>
+            
+            <div class="form-group">
+                <label>Лимит: 5 каналов</label>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: 0%;"></div>
+                </div>
+                <small class="help-text">Максимум 5 каналов на пользователя</small>
+            </div>
+            
+            <button type="submit" class="btn btn-primary btn-block">
+                <i class="fas fa-plus-circle"></i> Создать канал
+            </button>
+        </form>
+        
+        <div class="settings-extra">
+            <button class="btn btn-secondary" onclick="location.href='{{ url_for('index') }}'">
+                <i class="fas fa-arrow-left"></i> Назад
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

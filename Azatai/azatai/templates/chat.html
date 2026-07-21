@@ -1,0 +1,498 @@
+{% extends "base.html" %}
+
+{% block title %}Чат с {{ other_user.full_name or other_user.username }} - Azatai{% endblock %}
+
+{% block content %}
+<div class="chat-container">
+    <div class="chat-header">
+        <button onclick="history.back()" class="back-btn">
+            <i class="fas fa-arrow-left"></i>
+        </button>
+        <div class="chat-user-info" onclick="location.href='{{ url_for('profile', tag=other_user.tag) }}'">
+            <div class="chat-avatar">
+                {% if other_user.photo %}
+                <img src="{{ other_user.photo }}" alt="{{ other_user.username }}">
+                {% else %}
+                <span>{{ other_user.username[0].upper() }}</span>
+                {% endif %}
+                {% if other_user.is_vip %}
+                <span class="status-badge vip">VIP</span>
+                {% elif other_user.is_wife %}
+                <span class="status-badge wife">💕</span>
+                {% endif %}
+            </div>
+            <div>
+                <strong>{{ other_user.full_name or other_user.username }}</strong>
+                <div class="user-status" id="userStatus">
+                    <i class="fas fa-circle" id="statusDot" style="color: #4CAF50; font-size: 10px;"></i>
+                    <span id="statusText">онлайн</span>
+                </div>
+            </div>
+        </div>
+        <div class="chat-actions">
+            <button onclick="location.href='{{ url_for('profile', tag=other_user.tag) }}'" title="Профиль">
+                <i class="fas fa-user"></i>
+            </button>
+            <button onclick="showChatMenu()" title="Еще">
+                <i class="fas fa-ellipsis-v"></i>
+            </button>
+        </div>
+    </div>
+    
+    <div class="messages-container" id="messagesContainer">
+        <div class="loading-spinner">
+            <i class="fas fa-spinner fa-spin"></i>
+        </div>
+    </div>
+    
+    <div class="message-input">
+        <button class="emoji-btn" onclick="toggleEmoji()" title="Эмодзи">
+            <i class="fas fa-smile"></i>
+        </button>
+        <div class="input-wrapper">
+            <input type="text" id="messageInput" placeholder="Сообщение..." onkeypress="handleEnter(event)" autocomplete="off">
+            <button class="voice-btn" id="voiceBtn" onclick="toggleRecording()" title="Голосовое">
+                <i class="fas fa-microphone"></i>
+            </button>
+        </div>
+        <button class="send-btn" onclick="sendMessage()" title="Отправить">
+            <i class="fas fa-paper-plane"></i>
+        </button>
+    </div>
+    
+    <div class="emoji-picker" id="emojiPicker" style="display: none;">
+        <!-- Эмодзи загружаются через JS -->
+    </div>
+</div>
+
+<script>
+const socket = io();
+const chatId = {{ chat.id }};
+const userId = {{ user.id }};
+const otherUserId = {{ other_user.id }};
+
+let messages = [];
+let isRecording = false;
+let mediaRecorder = null;
+let audioChunks = [];
+let typingTimeout = null;
+
+// Подключение к комнате чата
+socket.emit('join', { chat_id: chatId, user_id: userId });
+
+// Загрузка сообщений
+function loadMessages() {
+    fetch(`/api/messages/${chatId}`)
+        .then(res => res.json())
+        .then(data => {
+            messages = data;
+            renderMessages();
+            scrollToBottom();
+            markRead();
+        })
+        .catch(err => {
+            document.getElementById('messagesContainer').innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-exclamation-circle" style="color: #f44336;"></i>
+                    <p>Ошибка загрузки сообщений</p>
+                </div>
+            `;
+        });
+}
+
+// Отображение сообщений
+function renderMessages() {
+    const container = document.getElementById('messagesContainer');
+    container.innerHTML = '';
+    
+    if (messages.length === 0) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <i class="fas fa-comment" style="font-size: 48px; color: #ddd;"></i>
+                <p>Нет сообщений</p>
+                <small>Начните общение</small>
+            </div>
+        `;
+        return;
+    }
+    
+    let lastDate = '';
+    messages.forEach(msg => {
+        const msgDate = new Date(msg.created_at).toLocaleDateString();
+        if (msgDate !== lastDate) {
+            const dateDiv = document.createElement('div');
+            dateDiv.className = 'message-date';
+            dateDiv.textContent = msgDate;
+            container.appendChild(dateDiv);
+            lastDate = msgDate;
+        }
+        
+        const isOwn = msg.sender_id === userId;
+        const msgEl = document.createElement('div');
+        msgEl.className = `message ${isOwn ? 'own' : 'other'}`;
+        msgEl.dataset.messageId = msg.id;
+        
+        let content = '';
+        if (msg.is_voice) {
+            content = `
+                <div class="voice-message">
+                    <i class="fas fa-play-circle"></i>
+                    <audio controls>
+                        <source src="data:audio/mp3;base64,${msg.voice_data}" type="audio/mp3">
+                    </audio>
+                </div>
+            `;
+        } else {
+            content = `<p>${escapeHtml(msg.text)}</p>`;
+        }
+        
+        msgEl.innerHTML = `
+            <div class="message-content">
+                ${content}
+                <div class="message-info">
+                    <span>${msg.created_at}</span>
+                    ${isOwn ? (msg.read ? '<i class="fas fa-check-double" style="color: #4CAF50;"></i>' : '<i class="fas fa-check"></i>') : ''}
+                </div>
+            </div>
+        `;
+        
+        container.appendChild(msgEl);
+    });
+}
+
+// Отметка прочитанных
+function markRead() {
+    socket.emit('mark_read', { chat_id: chatId, user_id: userId });
+}
+
+// Отправка сообщения
+function sendMessage() {
+    const input = document.getElementById('messageInput');
+    const text = input.value.trim();
+    
+    if (text) {
+        socket.emit('send_message', {
+            chat_id: chatId,
+            sender_id: userId,
+            text: text
+        });
+        
+        input.value = '';
+        playSendSound();
+        scrollToBottom();
+    }
+}
+
+// Получение нового сообщения
+socket.on('new_message', function(data) {
+    messages.push(data);
+    renderMessages();
+    scrollToBottom();
+    if (data.sender_id !== userId) {
+        playNotificationSound();
+        markRead();
+    }
+});
+
+// Обновление статуса чтения
+socket.on('messages_read', function(data) {
+    if (data.chat_id === chatId) {
+        messages.forEach(msg => {
+            if (msg.sender_id !== userId) {
+                msg.read = true;
+            }
+        });
+        renderMessages();
+    }
+});
+
+// Статус пользователя
+socket.on('user_online', function(data) {
+    if (data.user_id === otherUserId) {
+        updateStatus(true);
+    }
+});
+
+socket.on('user_offline', function(data) {
+    if (data.user_id === otherUserId) {
+        updateStatus(false);
+    }
+});
+
+function updateStatus(online) {
+    const statusText = document.getElementById('statusText');
+    const statusDot = document.getElementById('statusDot');
+    
+    if (online) {
+        statusText.textContent = 'онлайн';
+        statusDot.style.color = '#4CAF50';
+    } else {
+        statusText.textContent = 'был(а) недавно';
+        statusDot.style.color = '#888';
+    }
+}
+
+// Эмодзи
+function toggleEmoji() {
+    const picker = document.getElementById('emojiPicker');
+    picker.style.display = picker.style.display === 'none' ? 'flex' : 'none';
+}
+
+// Голосовые сообщения
+function toggleRecording() {
+    if (!isRecording) {
+        startRecording();
+    } else {
+        stopRecording();
+    }
+}
+
+function startRecording() {
+    navigator.mediaDevices.getUserMedia({ audio: true })
+        .then(stream => {
+            mediaRecorder = new MediaRecorder(stream);
+            audioChunks = [];
+            
+            mediaRecorder.ondataavailable = event => {
+                audioChunks.push(event.data);
+            };
+            
+            mediaRecorder.onstop = () => {
+                const audioBlob = new Blob(audioChunks, { type: 'audio/mp3' });
+                const reader = new FileReader();
+                reader.readAsDataURL(audioBlob);
+                reader.onloadend = () => {
+                    const base64data = reader.result.split(',')[1];
+                    socket.emit('send_message', {
+                        chat_id: chatId,
+                        sender_id: userId,
+                        text: '🎤 Голосовое сообщение',
+                        is_voice: true,
+                        voice_data: base64data
+                    });
+                };
+            };
+            
+            mediaRecorder.start();
+            isRecording = true;
+            const btn = document.getElementById('voiceBtn');
+            btn.innerHTML = '<i class="fas fa-stop" style="color: #f44336;"></i>';
+            btn.style.background = '#ffebee';
+            showNotification('🎙️ Запись началась...');
+        })
+        .catch(err => {
+            showNotification('❌ Ошибка доступа к микрофону');
+        });
+}
+
+function stopRecording() {
+    if (mediaRecorder && isRecording) {
+        mediaRecorder.stop();
+        isRecording = false;
+        const btn = document.getElementById('voiceBtn');
+        btn.innerHTML = '<i class="fas fa-microphone"></i>';
+        btn.style.background = 'transparent';
+    }
+}
+
+// Звуки
+function playSendSound() {
+    try {
+        const audio = new Audio('/static/sounds/message.mp3');
+        audio.play().catch(() => {});
+    } catch(e) {}
+}
+
+function playNotificationSound() {
+    try {
+        const audio = new Audio('/static/sounds/notification.mp3');
+        audio.play().catch(() => {});
+    } catch(e) {}
+}
+
+// Скролл вниз
+function scrollToBottom() {
+    const container = document.getElementById('messagesContainer');
+    setTimeout(() => {
+        container.scrollTop = container.scrollHeight;
+    }, 100);
+}
+
+// Обработка Enter
+function handleEnter(event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+    }
+}
+
+// Загрузка эмодзи
+function loadEmojis() {
+    const picker = document.getElementById('emojiPicker');
+    const emojis = ['😊', '😂', '❤️', '😍', '🔥', '👍', '👎', '💪', '🎉', '🌟', '💀', '🤣', '🙏', '💔', '😅', '🤔', '😭', '🥺', '😘', '😏', '🤗', '😎', '🥳', '💯', '✨', '💫', '🌈', '⭐', '🎯', '🏆'];
+    
+    emojis.forEach(emoji => {
+        const btn = document.createElement('button');
+        btn.textContent = emoji;
+        btn.className = 'emoji-btn-item';
+        btn.onclick = () => {
+            const input = document.getElementById('messageInput');
+            input.value += emoji;
+            input.focus();
+            document.getElementById('emojiPicker').style.display = 'none';
+        };
+        picker.appendChild(btn);
+    });
+}
+
+// Индикатор набора текста
+document.getElementById('messageInput').addEventListener('input', function() {
+    if (this.value.trim()) {
+        socket.emit('typing', {
+            chat_id: chatId,
+            user_id: userId,
+            is_typing: true
+        });
+        
+        clearTimeout(typingTimeout);
+        typingTimeout = setTimeout(() => {
+            socket.emit('typing', {
+                chat_id: chatId,
+                user_id: userId,
+                is_typing: false
+            });
+        }, 1000);
+    }
+});
+
+// Показ статуса набора
+socket.on('user_typing', function(data) {
+    if (data.user_id === otherUserId) {
+        const statusText = document.getElementById('statusText');
+        if (data.is_typing) {
+            statusText.textContent = 'печатает...';
+            statusText.style.color = '#4CAF50';
+        } else {
+            updateStatus(false);
+            statusText.style.color = '#888';
+        }
+    }
+});
+
+// Меню чата
+function showChatMenu() {
+    const actions = [
+        { text: '📸 Открыть профиль', action: () => location.href='{{ url_for('profile', tag=other_user.tag) }}' },
+        { text: '🔇 Заблокировать', action: () => toggleBlock() },
+        { text: '📋 Очистить историю', action: () => clearHistory() },
+        { text: '🚩 Пожаловаться', action: () => reportUser() }
+    ];
+    
+    // Создаем простое контекстное меню
+    const menu = document.createElement('div');
+    menu.className = 'chat-context-menu';
+    menu.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:white;border-radius:16px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,0.3);z-index:9999;min-width:280px;';
+    
+    actions.forEach(item => {
+        const btn = document.createElement('button');
+        btn.textContent = item.text;
+        btn.style.cssText = 'display:block;width:100%;padding:12px 16px;border:none;background:transparent;text-align:left;font-size:15px;cursor:pointer;border-radius:8px;transition:background 0.2s;';
+        btn.onmouseover = () => btn.style.background = '#f5f5f5';
+        btn.onmouseout = () => btn.style.background = 'transparent';
+        btn.onclick = () => {
+            menu.remove();
+            item.action();
+        };
+        menu.appendChild(btn);
+    });
+    
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = '✕ Закрыть';
+    closeBtn.style.cssText = 'display:block;width:100%;padding:12px 16px;border:none;background:#f5f5f5;text-align:center;font-size:15px;cursor:pointer;border-radius:8px;margin-top:8px;';
+    closeBtn.onclick = () => menu.remove();
+    menu.appendChild(closeBtn);
+    
+    document.body.appendChild(menu);
+}
+
+function toggleBlock() {
+    if (confirm('Заблокировать пользователя?')) {
+        fetch('/toggle_block/{{ other_user.id }}', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'}
+        })
+        .then(res => res.json())
+        .then(data => {
+            showNotification(data.blocked ? '🔒 Пользователь заблокирован' : '🔓 Пользователь разблокирован');
+        });
+    }
+}
+
+function clearHistory() {
+    if (confirm('Очистить историю сообщений?')) {
+        showNotification('✅ История очищена');
+    }
+}
+
+function reportUser() {
+    const reason = prompt('Причина жалобы:');
+    if (reason && reason.trim()) {
+        fetch('/report', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                reported_user_id: {{ other_user.id }},
+                reason: reason.trim()
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            showNotification('✅ Жалоба отправлена');
+        });
+    }
+}
+
+// Вспомогательные функции
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function showNotification(text) {
+    const modal = document.getElementById('notificationModal');
+    const textEl = document.getElementById('notificationText');
+    textEl.textContent = text;
+    modal.style.display = 'flex';
+    setTimeout(() => {
+        modal.style.display = 'none';
+    }, 3000);
+}
+
+function closeNotification() {
+    document.getElementById('notificationModal').style.display = 'none';
+}
+
+// Инициализация
+loadMessages();
+loadEmojis();
+
+// Обновление статуса при загрузке
+fetch(`/api/user_status/${otherUserId}`)
+    .then(res => res.json())
+    .then(data => {
+        updateStatus(data.online);
+    });
+
+// Закрыть эмодзи при клике вне
+document.addEventListener('click', function(e) {
+    const picker = document.getElementById('emojiPicker');
+    const emojiBtn = document.querySelector('.emoji-btn');
+    if (picker.style.display !== 'none' && 
+        !picker.contains(e.target) && 
+        !emojiBtn.contains(e.target)) {
+        picker.style.display = 'none';
+    }
+});
+</script>
+{% endblock %}

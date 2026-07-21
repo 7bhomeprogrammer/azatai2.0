@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{{ profile.display_name }} — Azatai{% endblock %}
+{% block body %}
+<div class="app profile-page">
+    <header class="profile-header-bar">
+        <a href="{{ url_for('chat') }}" class="btn-icon back-btn">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </a>
+        <span>Профиль</span>
+        <div style="width:40px"></div>
+    </header>
+
+    <div class="profile-content">
+        <div class="profile-top">
+            <div class="profile-avatar-large status-{{ profile.status }}">
+                {% if profile.avatar %}
+                <img src="/uploads/avatars/{{ profile.avatar }}" alt="">
+                {% else %}
+                <span>{{ profile.display_name[0]|upper }}</span>
+                {% endif %}
+            </div>
+            <h1 class="profile-name status-text-{{ profile.status }}">{{ profile.display_name }}</h1>
+            <p class="profile-username">@{{ profile.username }}</p>
+            {% if profile.status == 'vip' %}
+            <span class="status-badge vip">⭐ VIP</span>
+            {% elif profile.status == 'zhenushka' %}
+            <span class="status-badge zhenushka">💕 Женушка</span>
+            {% elif profile.status == 'admin' %}
+            <span class="status-badge admin">🛡 Admin</span>
+            {% endif %}
+            {% if profile.bio %}
+            <p class="profile-bio">{{ profile.bio }}</p>
+            {% endif %}
+        </div>
+
+        <div class="profile-actions">
+            {% if profile.id != user.id %}
+            <button class="btn btn-primary btn-block" id="startChatBtn" data-user-id="{{ profile.id }}" data-username="{{ profile.username }}">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+                Написать сообщение
+            </button>
+            <button class="btn btn-secondary btn-block" id="reportProfileBtn" data-user-id="{{ profile.id }}">
+                Пожаловаться
+            </button>
+            {% else %}
+            <form id="editProfileForm" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label>Имя</label>
+                    <input type="text" name="display_name" value="{{ profile.display_name }}" maxlength="64">
+                </div>
+                <div class="form-group">
+                    <label>О себе</label>
+                    <textarea name="bio" rows="3" maxlength="200" placeholder="Расскажите о себе...">{{ profile.bio or '' }}</textarea>
+                </div>
+                <div class="form-group">
+                    <label>Аватар</label>
+                    <input type="file" name="avatar" accept="image/*">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Сохранить</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if profile.id != user.id %}
+    <div class="modal hidden" id="reportModal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <h3>Пожаловаться на @{{ profile.username }}</h3>
+            <textarea id="reportReason" placeholder="Опишите причину..." rows="4"></textarea>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="cancelReport">Отмена</button>
+                <button class="btn btn-danger" id="submitReport">Отправить</button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('startChatBtn')?.addEventListener('click', async function() {
+    const userId = this.dataset.userId;
+    const res = await fetch('/api/chat/' + userId, { method: 'POST' });
+    const data = await res.json();
+    window.location.href = '/chat?chat=' + data.chat_id;
+});
+
+document.getElementById('editProfileForm')?.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    await fetch('/api/profile', { method: 'POST', body: formData });
+    location.reload();
+});
+
+const reportBtn = document.getElementById('reportProfileBtn');
+const reportModal = document.getElementById('reportModal');
+if (reportBtn) {
+    reportBtn.addEventListener('click', () => reportModal.classList.remove('hidden'));
+    reportModal.querySelector('.modal-overlay').addEventListener('click', () => reportModal.classList.add('hidden'));
+    document.getElementById('cancelReport').addEventListener('click', () => reportModal.classList.add('hidden'));
+    document.getElementById('submitReport').addEventListener('click', async () => {
+        const reason = document.getElementById('reportReason').value.trim();
+        if (!reason) return;
+        await fetch('/api/complaint', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reported_user_id: parseInt(reportBtn.dataset.userId), reason })
+        });
+        reportModal.classList.add('hidden');
+        alert('Жалоба отправлена');
+    });
+}
+</script>
+{% endblock %}
